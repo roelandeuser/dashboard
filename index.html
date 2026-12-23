@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family dashboard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@200;400;600&display=swap">
+<style>
+/* Overpass descends from US highway lettering: the type on every mountain pass sign.
+   Kept to older CSS on purpose, for the tablet's Android 10 browser. */
+:root{--bg:#fff;--ink:#17233f;--soft:#55617c;--line:#d5dbe6;--sky:#cfe4f6;--far:#9dbfdf;--rock:#294a7c;--snow:#fff;--on:#fff;--onsoft:#cbdcf2;--red:#d8372a}
+:root.dark{--bg:#0f1930;--ink:#e6edf8;--soft:#9fb0cd;--line:#2a3857;--sky:#16264a;--far:#213a68;--rock:#2d4f86;--snow:#dfeaf8;--red:#ff7a6b}
+html{font-size:16px;font-size:min(1.25vw,2vh)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);font:400 1.15rem/1.35 Overpass,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) 43vh}
+button,a.go{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--red);outline-offset:4px}
+h2{font-size:1.25rem;font-weight:600;margin:0 0 .5rem}
+.note{color:var(--soft);font-size:.95rem;margin:0}
+ul{list-style:none;margin:0;padding:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.top{display:grid;grid-template-columns:41fr 33fr 22fr;grid-column-gap:3rem;padding:1.8rem 2.5rem 1rem}
+#clock{display:block;font-size:7.6rem;font-weight:200;line-height:.95;letter-spacing:-.03em;white-space:nowrap}
+#clock small{font-size:2rem;font-weight:400;letter-spacing:0;margin-left:.4rem}
+#date{font-size:1.6rem;margin:.1rem 0 1.1rem}
+#now{display:grid;grid-template-columns:auto auto 1fr;grid-column-gap:1rem;align-items:center;width:100%;margin-bottom:1rem}
+#now svg{width:3.6rem;height:3.6rem}
+#now b{font-size:3.2rem;font-weight:400;line-height:1}
+#now span span{display:block;color:var(--soft)}
+#days{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);padding-top:.7rem}
+#days svg{display:block;width:2.1rem;height:2.1rem;margin:.1rem 0 .2rem}
+#days b{font-weight:600}
+#days i{font-style:normal;color:var(--soft)}
+svg.w{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.ev li{display:grid;grid-template-columns:5.4rem 1fr auto;grid-column-gap:.3rem;padding:.3rem 0}
+.ev li.none{display:block;color:var(--soft)}
+.ev time{color:var(--soft);white-space:nowrap}
+.ev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev em{font-style:normal;color:var(--soft);font-size:.98rem;padding-left:.4rem;white-space:nowrap}
+.ev em:before{content:"";display:inline-block;width:.65rem;height:.65rem;border-radius:50%;background:var(--c);margin-right:.4rem}
+h2 button{font-weight:600}
+.link{text-decoration:underline;color:var(--ink);padding:.6rem 0}
+#panel{position:fixed;left:0;top:0;width:100%;height:100%;background:var(--bg);display:none;z-index:2;padding:2.5rem}
+#panel.open{display:block}
+#panel form{max-width:46rem}
+#panel p{margin:0 0 1rem}
+#url{width:100%;font:400 16px/1.4 Overpass,Roboto,sans-serif;padding:.8rem;border:2px solid var(--soft);border-radius:.4rem;background:var(--bg);color:var(--ink);height:7rem;resize:none}
+#panel .row{display:flex;margin-top:1rem}
+#panel .row button{min-height:2.9rem;padding:.4rem 1.4rem;border-radius:.5rem;margin-right:1rem;border:2px solid var(--rock)}
+#panel .row .main{background:var(--rock);color:#fff;font-weight:600}
+.ev+h2{margin-top:1rem}
+
+.side{display:flex;flex-direction:column}
+.todo button{display:grid;grid-template-columns:2rem 1fr;align-items:center;width:100%;min-height:2.75rem}
+.todo button:before{content:"";width:1.25rem;height:1.25rem;border:2px solid var(--soft);border-radius:50%}
+.todo button[aria-pressed=true]{color:var(--soft);text-decoration:line-through}
+.todo button[aria-pressed=true]:before{background:var(--soft)}
+.apps{margin-top:auto}
+.apps a{display:grid;align-items:center;border-radius:.7rem;font-weight:600}
+.apps .talk{grid-template-columns:3.4rem 1fr;height:5.4rem;padding:0 1rem;background:var(--rock);color:#fff;font-size:1.45rem;line-height:1.2}
+.talk i{display:flex;align-items:center;justify-content:center;width:2.7rem;height:2.7rem;border-radius:50%;background:#fff;color:#294a7c}
+.talk small{display:block;font-size:1rem;font-weight:400;color:#cbdcf2}
+.apps .music{grid-template-columns:3.4rem 1fr;height:3.3rem;padding:0 1rem;margin-top:.7rem;border:2px solid var(--line)}
+.music svg{margin-left:.5rem}
+.apps svg{width:1.7rem;height:1.7rem}
+
+.mtn{position:relative;background:var(--sky);overflow:hidden}
+#ridge{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#ridge text{font:600 2rem Overpass,Roboto,sans-serif;fill:var(--ink)}
+.mhead{position:absolute;left:2.5rem;right:2.5rem;top:.9rem;display:flex;justify-content:space-between;align-items:baseline}
+.mhead h2{margin:0}.mhead .note{color:var(--ink)}
+#res{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);color:var(--on);padding-bottom:1rem}
+#res li{padding:0 1.1rem}
+#res b{display:block;font-weight:600;font-size:1.25rem;text-align:center}
+#res .tot{display:none}
+.d5{height:5.2rem;display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:1.02rem;line-height:1.3}
+.d5 div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.d5 strong{font-weight:600;font-size:1.2rem}
+.d5 strong.no{font-weight:400;color:var(--onsoft)}
+.d5 u{display:block;width:1.5rem;background:#fff;border-radius:.2rem .2rem 0 0}
+.d5 svg{width:1.3rem;height:1.3rem;color:var(--onsoft)}
+.d5 span{color:var(--onsoft)}
+
+#night{position:fixed;left:0;top:0;width:100%;height:100%;background:#000;color:#5d6880;display:none;align-items:center;justify-content:center;font-size:11rem;font-weight:200}
+.sleep #night{display:flex}
+
+@media (max-aspect-ratio:1/1){
+ html{font-size:16px}
+ body{height:auto;overflow:auto;display:block}
+ .top{display:block;padding:1.5rem 1.25rem}
+ #clock{font-size:5.2rem}
+ .ev,.todo{margin-bottom:1.2rem}#days{margin-bottom:1.6rem}
+ .mtn{min-height:960px}
+ .todo{margin-top:.2rem}#cnote{margin-bottom:1.2rem}#days{font-size:.95rem}
+ .mhead{left:1.25rem;right:1.25rem;display:block}
+ #ridge{height:300px}
+ .mtn{background:linear-gradient(var(--sky) 290px,var(--rock) 290px)}
+ #res{top:300px;bottom:auto}
+ #res{grid-template-columns:1fr}
+ #res li{padding:0 1rem 1.4rem}
+ #res .tot{display:inline}
+ #night{font-size:6rem}
+}
+</style>
+</head>
+<body>
+<main class="top">
+ <section aria-label="Time and weather">
+  <button id="clock" aria-label="Switch between 12 and 24 hour clock"></button>
+  <div id="date"></div>
+  <button id="now" aria-label="Switch between Fahrenheit and Celsius"></button>
+  <div id="days"></div>
+  <p class="note" id="wnote"></p>
+ </section>
+ <section>
+  <h2><button id="open" aria-label="Today. Open calendar connection">Today</button></h2><ul class="ev" id="today"></ul>
+  <h2>Tomorrow</h2><ul class="ev" id="tomorrow"></ul>
+  <p class="note" id="cnote"></p>
+ </section>
+ <section class="side">
+  <h2>Reminders</h2><ul class="todo" id="todo"></ul>
+  <div class="apps">
+   <a class="go talk" data-app="com.openai.chatgpt" href="https://chatgpt.com/dots"><i><svg class="w" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></i><span><span id="aname"></span><small>Then tap the phone</small></span></a>
+   <a class="go music" data-app="com.spotify.music" href="https://open.spotify.com/"><svg class="w" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Music</a>
+  </div>
+ </section>
+</main>
+<section class="mtn">
+ <svg id="ridge" aria-hidden="true"></svg>
+ <div class="mhead"><h2>Snow forecast, next 5 days</h2><p class="note" id="snote"></p></div>
+ <ul id="res"></ul>
+</section>
+<div id="panel" role="dialog" aria-label="Connect your calendars"><form id="form">
+ <h2>Connect your calendars</h2>
+ <p>Paste the web app address from Google Apps Script, with ?key= and your key at the end. It stays on this device.</p>
+ <textarea id="url" aria-label="Web app address" autocomplete="off" spellcheck="false"></textarea>
+ <p class="note" id="pnote" role="status"></p>
+ <div class="row"><button class="main">Connect</button><button type="button" id="close">Cancel</button></div>
+</form></div>
+<div id="night"></div>
+
+<script>
+{
+/* ---------- Settings: change these ---------- */
+const SET={
+ home:{name:'Seattle',lat:47.61,lon:-122.33},
+ assistant:'Donnie',
+ celsius:false, clock24:false,          // also switch by tapping the temperature or the clock
+ sleepFrom:22.5, sleepTo:6,             // 22.5 = 10:30 pm. Dim clock only, tap to wake for a minute
+ zone:'America/Los_Angeles'
+};
+// Elevations in feet
+const RESORTS=[
+ {n:'Snoqualmie',lat:47.424,lon:-121.413,base:3000,top:5420},
+ {n:'Crystal',lat:46.935,lon:-121.475,base:4400,top:7012},
+ {n:'Stevens Pass',lat:47.745,lon:-121.089,base:4061,top:5845},
+ {n:'Mt. Baker',lat:48.857,lon:-121.665,base:3500,top:5089},
+ {n:'White Pass',lat:46.637,lon:-121.391,base:4500,top:6550}];
+// Colors by person, in the order the calendar script lists them. The last is for shared events
+const COLORS=['#d8372a','#8a5cc2','#3a78c9'];
+/* -------------------------------------------- */
+
+const $=i=>document.getElementById(i), root=document.documentElement;
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v===null?d:v}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let c=load('fd-c',SET.celsius), h24=load('fd-24',SET.clock24), data=load('fd-data2',null), failed=false, wakeUntil=0;
+
+const hm=d=>{const h=d.getHours(),m=('0'+d.getMinutes()).slice(-2);return h24?[h+':'+m,'']:[(h%12||12)+':'+m,h<12?'am':'pm']};
+const T=x=>Math.round(c?x:x*9/5+32)+'°';
+const S=cm=>{const v=c?cm:cm/2.54;return v<.05?'0':v<1?'<1':String(Math.round(v))};
+const su=()=>c?'cm':'in';
+
+
+const P={
+ sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>',
+ moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/>',
+ cl:'<path d="M7 17a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.200A3.500 3.500 0 0 1 17.500 17z"/>',
+ up:'<path d="M7 14a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.200A3.500 3.500 0 0 1 17.500 14z"/>',
+ part:'<path d="M8 5V3M3.500 9.500h-2M4.500 5.500L3 4M11.500 5.500L13 4M5 11a3.500 3.500 0 1 1 6-3.300"/><path d="M9 20a3.500 3.500 0 0 1 0-7 4.800 4.800 0 0 1 9.200 1A3 3 0 0 1 18 20z"/>'};
+const ICON={drop:'<path d="M12 3.500s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>',sun:P.sun,moon:P.moon,part:P.part,cloud:P.cl,
+ fog:P.up+'<path d="M4 18h16M7 21h10"/>',rain:P.up+'<path d="M8 17l-1 4M12.500 17l-1 4M17 17l-1 4"/>',
+ snow:P.up+'<path d="M8 18v.01M12 20v.01M16 18v.01M8 22v.01M16 22v.01"/>',storm:P.up+'<path d="M13 15l-3 4h4l-3 4"/>'};
+const W=(k,day)=>k===0?[day===0?'moon':'sun','Clear']:k===1?[day===0?'moon':'sun','Mostly clear']:k===2?['part','Partly cloudy']:k===3?['cloud','Overcast']:
+ k<50?['fog','Fog']:k<60?['rain','Drizzle']:k<70?['rain',k===65?'Heavy rain':'Rain']:k<80?['snow',k===75?'Heavy snow':'Snow']:k<83?['rain','Showers']:k<90?['snow','Snow showers']:['storm','Thunderstorms'];
+const svg=k=>'<svg class="w" viewBox="0 0 24 24" aria-hidden="true">'+ICON[k]+'</svg>';
+
+/* ---------- Clock, dark mode, night ---------- */
+function tick(){
+ const d=new Date(), t=hm(d), h=d.getHours()+d.getMinutes()/60;
+ $('clock').innerHTML=t[0]+(t[1]?'<small>'+t[1]+'</small>':'');
+ $('night').textContent=t[0];
+ $('date').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+ let rise=7, set=18;
+ if(data&&data.sun){const f=x=>{const s=new Date(x*1000);return s.getHours()+s.getMinutes()/60};rise=f(data.sun[0]);set=f(data.sun[1])}
+ root.classList.toggle('dark',h<rise||h>=set);
+ const a=SET.sleepFrom,b=SET.sleepTo, asleep=a>b?(h>=a||h<b):(h>=a&&h<b);
+ root.classList.toggle('sleep',asleep&&Date.now()>wakeUntil&&location.hash!=='#awake');
+}
+$('night').onclick=()=>{wakeUntil=Date.now()+60000;tick()};
+$('clock').onclick=()=>{h24=!h24;save('fd-24',h24);tick();cal()};
+$('now').onclick=()=>{c=!c;save('fd-c',c);draw()};
+
+/* ---------- Calendar and reminders, through your own Google Apps Script ---------- */
+const esc=t=>String(t).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+let link=load('fd-link',''), feed=link?load('fd-feed',null):null, done=load('fd-done',{}), problem='';
+
+function sampleFeed(){
+ const at=(o,h,m)=>{const d=new Date();d.setDate(d.getDate()+o);d.setHours(h,m||0,0,0);return +d};
+ const e=(o,h,m,t,w)=>({title:t,start:at(o,h,m),end:at(o,h+1,m),who:w});
+ const R='You',E='Partner',t=iso(new Date());
+ return {people:[R,E],missing:[],events:[e(0,8,15,'School drop-off',[R]),e(0,16,30,'Swim practice',[E]),e(0,18,30,'Dinner with the neighbors',[R,E]),e(1,9,0,'Dentist',[E]),e(1,17,0,'Pack ski bags',[R,E])],
+  reminders:['Put the bins out','Wax the skis','Return library books'].map((x,i)=>({id:'s'+i,title:x,start:t,allDay:true}))};
+}
+function dayList(f,off){
+ const a=new Date();a.setHours(0,0,0,0);a.setDate(a.getDate()+off);
+ const b=new Date(a);b.setDate(b.getDate()+1);const k=iso(a);
+ return f.events.filter(e=>e.allDay?e.start<=k&&e.end>k:e.start<+b&&(e.end>+a||e.start>=+a))
+  .sort((x,y)=>(y.allDay?1:0)-(x.allDay?1:0)||(x.allDay?0:x.start-y.start))
+  .map(e=>Object.assign({began:!e.allDay&&e.start<+a},e));
+}
+function cal(){
+ const f=feed||sampleFeed(), now=Date.now();
+ const row=e=>{const n=e.who.length>1, i=f.people.indexOf(e.who[0]);
+  return '<li><time>'+(e.allDay?'All day':e.began?'Ongoing':hm(new Date(e.start)).join(' '))+'</time><span>'+esc(e.title)+'</span><em style="--c:'+COLORS[n?2:i%2]+'">'+(n?'Both':esc(e.who[0]))+'</em></li>'};
+ const all=dayList(f,0), today=feed?all.filter(e=>e.allDay||e.end>now):all, tom=dayList(f,1);
+ // Eight lines fit. Today gets at least five when it needs them
+ const nt=Math.min(today.length,Math.max(5,8-tom.length)), nm=Math.min(tom.length,8-nt);
+ const list=(l,n,none)=>l.length?l.slice(0,n).map(row).join('')+(l.length>n?'<li class="none">and '+(l.length-n)+' more</li>':''):'<li class="none">'+none+'</li>';
+ $('today').innerHTML=list(today,nt,all.length?'Nothing more today':'Nothing planned');
+ $('tomorrow').innerHTML=list(tom,nm,'Nothing planned');
+ $('cnote').innerHTML=!link?'Sample events and reminders. <button class="link" id="join">Connect your calendars</button>':esc(problem||(f.missing.length?'Cannot find the calendar of '+f.missing.join(' and '):''));
+ const j=$('join');if(j)j.onclick=panel;
+ const key=iso(new Date()), due=f.reminders&&f.reminders.filter(x=>(x.allDay?x.start<=key:x.start<=now)&&!(done[x.id]&&done[x.id]<now-3600000));
+ $('aname').textContent='Talk to '+SET.assistant;
+ $('todo').innerHTML=!due?'<li class="note">Make a Google calendar called Family reminders. Anything you add there shows up here.</li>':
+  due.length?due.slice(0,4).map(x=>'<li><button data-id="'+esc(x.id)+'" aria-pressed="'+!!done[x.id]+'">'+esc(x.title)+'</button></li>').join('')+(due.length>4?'<li class="note">and '+(due.length-4)+' more</li>':''):'<li class="note">All done</li>';
+}
+// A ticked reminder is crossed out, then disappears after an hour. Tap again to undo
+$('todo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.id;
+ if(done[i])delete done[i];else done[i]=Date.now();
+ Object.keys(done).forEach(k=>{if(done[k]<Date.now()-1209600000)delete done[k]});
+ save('fd-done',done);cal()};
+
+const ask=u=>fetch(u,{credentials:'omit'}).then(r=>{if(!r.ok)throw Error('net');return r.json()}).then(f=>{if(f.error)throw Error(f.error);if(!f.events)throw Error('net');return f});
+function sync(){
+ if(!link)return;
+ ask(link).then(f=>{feed=f;feed.at=Date.now();problem='';save('fd-feed',f)}).catch(e=>{
+  const h=feed?Math.floor((Date.now()-feed.at)/3600000):0;
+  if(!feed)feed={people:[],missing:[],events:[],reminders:[],at:Date.now()};
+  problem=e.message==='key'?'The key is wrong. Tap Today to paste the address again.':h>=1?'Calendar last updated '+h+' h ago':problem||'';
+  if(!problem&&!feed.events.length)problem='Cannot reach your calendars. Trying again.';
+ }).then(cal);
+}
+function panel(){$('url').value='';$('pnote').textContent=link?'Connected now. Paste a new address only to replace it.':'';$('panel').classList.add('open');$('url').focus()}
+$('open').onclick=panel;
+$('close').onclick=()=>$('panel').classList.remove('open');
+$('form').onsubmit=e=>{e.preventDefault();const u=$('url').value.trim(),say=t=>$('pnote').textContent=t;
+ if(!/^https:\/\/script\.google\.com\/.+\/exec\?key=\w+$/.test(u))return say('The address should start with https://script.google.com, and end with /exec?key= and your key.');
+ say('Connecting');
+ ask(u).then(f=>{link=u;feed=f;feed.at=Date.now();problem='';save('fd-link',u);save('fd-feed',f);cal();$('panel').classList.remove('open')})
+ .catch(x=>say(x.message==='key'?'Google answered, but the key is wrong. Copy it again from the setup log.':x.message==='calendar'?'Google could not read the calendars. Run setup again and check the log.':'No answer. Check the internet connection, and that access to the web app is set to Anyone.'))};
+
+/* ---------- App buttons: Fully Kiosk opens the app, any other browser opens the site ---------- */
+document.querySelectorAll('.apps a').forEach(a=>a.onclick=e=>{
+ if(window.fully&&window.fully.startApplication){e.preventDefault();window.fully.startApplication(a.dataset.app)}});
+
+/* ---------- Weather and snow from Open-Meteo ---------- */
+const API='https://api.open-meteo.com/v1/forecast?timeformat=unixtime&timezone='+encodeURIComponent(SET.zone);
+const get=u=>fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
+async function refresh(){
+ try{
+  const col=f=>RESORTS.map(f).join(',');
+  const r=await Promise.all([
+   get(API+'&latitude='+SET.home.lat+'&longitude='+SET.home.lon+'&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=6'),
+   get(API+'&latitude='+col(x=>x.lat)+'&longitude='+col(x=>x.lon)+'&elevation='+col(x=>Math.round((x.base+x.top)/2/3.281))+'&hourly=snowfall,rain,showers&forecast_days=5')]);
+  const w=r[0], D=w.daily, now=Date.now()/1000;
+  data={at:Date.now(),sun:[D.sunrise[0],D.sunset[0]],
+   now:{t:w.current.temperature_2m,f:w.current.apparent_temperature,k:w.current.weather_code,d:w.current.is_day},
+   hi:D.temperature_2m_max[0],lo:D.temperature_2m_min[0],
+   days:[1,2,3,4,5].map(i=>({t:D.time[i],k:D.weather_code[i],hi:D.temperature_2m_max[i],lo:D.temperature_2m_min[i],p:D.precipitation_probability_max[i]})),
+   // New snow (cm) and rain (mm) for the rest of today and the four days after it
+   snow:r[1].map(m=>{const o=[];m.hourly.time.forEach((t,i)=>{if(t<=now)return;
+     const k=iso(new Date(t*1000-1000));let d=o.find(x=>x.k===k);if(!d&&o.length<5)o.push(d={k:k,s:0,r:0});if(!d)return;
+     d.s+=m.hourly.snowfall[i]||0;d.r+=(m.hourly.rain[i]||0)+(m.hourly.showers?m.hourly.showers[i]||0:0)});return o})};
+  failed=false;save('fd-data2',data);
+ }catch(e){
+  failed=true;
+  // Inside a chat preview the network is closed: show a clearly marked sample there, never on the wall
+  if(!data&&window.top!==window.self)data=sample();
+ }
+ draw();tick();
+ setTimeout(refresh,failed?60000:1800000);
+}
+function sample(){
+ const n=Date.now()/1000,at=h=>{const d=new Date();d.setHours(h,0,0,0);return d/1000};
+ return {sample:true,at:Date.now(),sun:[at(8),at(16.4)],now:{t:6,f:3,k:61,d:1},hi:8,lo:3,
+  days:[[61,8,4,90],[3,7,2,30],[2,6,0,10],[63,7,3,85],[71,3,-1,70]].map((x,i)=>({t:n+86400*(i+1),k:x[0],hi:x[1],lo:x[2],p:x[3]})),
+  snow:[[0,3,8,0,2],[1,9,16,4,6],[0,8,14,3,4],[2,14,20,5,9],[0,0,0,0,0]].map((x,j)=>x.map((v,i)=>{const d=new Date();d.setDate(d.getDate()+i);return {k:iso(d),s:v,r:j===4&&i<3||!v&&i===0?6:0}}))};
+}
+
+const sumS=o=>o.reduce((a,d)=>a+d.s,0), total=o=>S(sumS(o))==='0'?'No snow':S(sumS(o))+' '+su();
+function draw(){
+ if(!data){
+  $('now').innerHTML='';$('days').innerHTML='';
+  $('wnote').textContent=failed?'No connection to the weather service. Trying again every minute.':'Loading weather';
+  $('res').innerHTML=RESORTS.map(r=>'<li><b>'+r.n+'</b><strong>–</strong></li>').join('');ridge();return;
+ }
+ const n=data.now,w=W(n.k,n.d);
+ $('now').innerHTML=svg(w[0])+'<b>'+T(n.t)+'</b><span>'+SET.home.name+', '+w[1].toLowerCase()+'<span>Feels like '+T(n.f)+', high '+T(data.hi)+', low '+T(data.lo)+'</span></span>';
+ $('days').innerHTML=data.days.map(d=>'<div>'+new Date((d.t+43200*(data.sample?0:1))*1000).toLocaleDateString('en-US',{weekday:'short'})+svg(W(d.k)[0])+'<b>'+T(d.hi)+'</b> <i>'+T(d.lo)+'<br>'+(d.p==null?'':d.p+'% wet')+'</i></div>').join('');
+ const old=Math.floor((Date.now()-data.at)/3600000);
+ $('wnote').textContent=data.sample?'Sample weather and snow. Live once opened in a browser.':old>=2?'Last updated '+old+' hours ago. Check the Wi-Fi.':'';
+ const most=Math.max(10,...data.snow.map(o=>Math.max(...o.map(d=>d.s))));
+ $('res').innerHTML=RESORTS.map((r,i)=>{const o=data.snow[i];
+  return '<li><b>'+r.n+'<span class="tot">: '+total(o)+'</span></b><div class="d5">'+o.map(d=>{
+   const day=d.k===iso(new Date())?'Today':new Date(d.k+'T12:00').toLocaleDateString('en-US',{weekday:'short'}), z=S(d.s)==='0';
+   return '<div>'+(z&&d.r>=2?svg('drop'):'<strong'+(z?' class="no"':'')+'>'+S(d.s)+'</strong>')+(z?'':'<u style="height:'+(.15+d.s/most*1.5).toFixed(2)+'rem"></u>')+'<span>'+day+'</span></div>'}).join('')+'</div></li>'}).join('');
+ $('snote').innerHTML=(c?'Centimeters':'Inches')+' of new snow each day. A drop means rain';
+ ridge();
+}
+
+/* ---------- The ridge: each peak at its true height. The more snow is coming, the further down the white reaches ---------- */
+function ridge(){
+ const el=$('ridge'),w=el.clientWidth,h=el.clientHeight;if(!w)return;
+ const n=RESORTS.length,cw=w/n,lowFt=1800,hiFt=7400,topY=h*.23,botY=innerWidth>innerHeight?h*.68:h*.92;
+ const y=ft=>botY-(ft-lowFt)/(hiFt-lowFt)*(botY-topY);
+ let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ let far='M0 '+h;for(let i=0;i<=26;i++)far+='L'+(i/26*w).toFixed(1)+' '+(y(4300+rnd()*1500)).toFixed(1);far+='L'+w+' '+h+'Z';
+ let clip='',peaks='',snow='',labels='';
+ RESORTS.forEach((r,i)=>{
+  const x=cw*(i+.5),half=cw*.72,ty=y(r.top),k=8;let d='M'+(x-half)+' '+h+'L'+(x-half)+' '+y(2000);
+  for(let j=1;j<k;j++){const f=j/k;d+='L'+(x-half*(1-f)+(rnd()-.5)*cw*.05).toFixed(1)+' '+(y(2000)+(ty-y(2000))*(f*.8+f*f*.2)+(rnd()-.5)*h*.035).toFixed(1)}
+  d+='L'+x+' '+ty;
+  for(let j=k-1;j>0;j--){const f=j/k;d+='L'+(x+half*(1-f)+(rnd()-.5)*cw*.05).toFixed(1)+' '+(y(2000)+(ty-y(2000))*(f*.8+f*f*.2)+(rnd()-.5)*h*.035).toFixed(1)}
+  d+='L'+(x+half)+' '+y(2000)+'L'+(x+half)+' '+h+'Z';
+  peaks+='<path d="'+d+'" fill="var(--rock)"/>';
+  const cm=data?sumS(data.snow[i]):null;
+  if(cm!=null){
+   const fy=S(cm)==='0'?0:ty+(botY-ty)*Math.min(.72,.18+cm/110);
+   clip+='<clipPath id="k'+i+'"><path d="'+d+'"/></clipPath>';
+   if(fy>ty){let z='M'+(x-half)+' 0L'+(x-half)+' '+fy;for(let j=0;j<=16;j++)z+='L'+(x-half+j/16*2*half).toFixed(1)+' '+(fy+(j%2?1:-1)*h*.013*(1+rnd())).toFixed(1);
+    snow+='<g clip-path="url(#k'+i+')"><path d="'+z+'L'+(x+half)+' 0Z" fill="var(--snow)"/></g>'}
+   if(w>700)labels+='<text x="'+x+'" y="'+(ty-h*.025)+'" text-anchor="middle">'+total(cm===null?[]:data.snow[i])+'</text>';
+  }
+ });
+ el.innerHTML='<defs>'+clip+'</defs><path d="'+far+'" fill="var(--far)"/>'+peaks+snow+'<rect y="'+(botY-1)+'" width="'+w+'" height="'+(h-botY+2)+'" fill="var(--rock)"/>'+labels;
+}
+addEventListener('resize',ridge);
+cal();draw();tick();setInterval(tick,5000);setInterval(cal,60000);refresh();sync();setInterval(sync,300000);
+}
+</script>
+</body>
+</html>
