@@ -68,6 +68,7 @@ h2{margin-bottom:.3rem}
 #fnote b{display:block;font-size:1.25rem;font-weight:600}
 .top #frame.big{position:fixed;left:0;top:0;width:100%;height:100%;z-index:1;background:#000}
 .big .slide img{object-fit:contain}
+.big .slide img+img{display:none}
 
 .mtn{position:relative;background:var(--sky);overflow:hidden}
 #ridge{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
@@ -146,7 +147,7 @@ h2{margin-bottom:.3rem}
 /* ---------- Settings: change these ---------- */
 const SET={
  home:{name:'Seattle',lat:47.61,lon:-122.33},
- photoSeconds:45,
+ photoMinutes:60,                       // how long each photo stays up
  celsius:false, clock24:false,          // also switch by tapping the temperature or the clock
  sleepFrom:22.5, sleepTo:6,             // 22.5 = 10:30 pm. Dim clock only, tap to wake for a minute
  zone:'America/Los_Angeles'
@@ -272,7 +273,7 @@ const NOTE={sample:['Your photos go here','Connect your calendars first, then ad
  'not-found':['Album not found','Check the album link in the photo script.'],
  empty:['The album is empty','Add photos to it on your iPhone.'],
  net:['Cannot reach your photos','Trying again every few minutes.']};
-let pics=[], pos=0, shown=[], asked=0, busy=false, misses=0;
+let pics=[], pos=0, shown=[], asked=0, changed=0, busy=false, misses=0;
 const fr=$('frame');
 const note=k=>{const n=k&&!fr.querySelector('.slide')?NOTE[k]||NOTE.net:null;$('fnote').innerHTML=n?'<b>'+n[0]+'</b>'+n[1]:''};
 function album(){
@@ -295,12 +296,17 @@ function show(set){
  busy=true;
  return Promise.all(set.map(getImg)).then(im=>{
   const s=document.createElement('span');s.className='slide';im.forEach(i=>s.appendChild(i));
-  const old=[...fr.querySelectorAll('.slide')];fr.appendChild(s);s.offsetWidth;s.classList.add('on');shown=set;misses=0;note();
+  const old=[...fr.querySelectorAll('.slide')];fr.appendChild(s);s.offsetWidth;s.classList.add('on');shown=set;changed=Date.now();misses=0;note();
   setTimeout(()=>old.forEach(o=>o.remove()),1400);
  }).catch(()=>{misses++;if(misses<4)setTimeout(next,500);else if(Date.now()-asked>60000)album();else note('net')}).then(()=>{busy=false});
 }
-function next(){if(pics.length&&!busy&&!root.classList.contains('sleep'))show(choose())}
-fr.onclick=()=>{if(!shown.length)return link?album():panel();fr.classList.toggle('big');show(fr.classList.contains('big')?[shown[0]]:choose())};
+const path=p=>p?p.url.split('?')[0]:'';
+function next(){
+ if(!pics.length||busy||root.classList.contains('sleep'))return;
+ if(pics.length>1&&shown.some(p=>path(p)===path(pics[pos%pics.length])))pos++;   // not the same photo twice in a row
+ show(choose());
+}
+fr.onclick=()=>{if(!shown.length)return link?album():panel();fr.classList.toggle('big')};
 
 /* ---------- Weather and snow from Open-Meteo ---------- */
 const API='https://api.open-meteo.com/v1/forecast?timeformat=unixtime&timezone='+encodeURIComponent(SET.zone);
@@ -384,7 +390,7 @@ function ridge(){
  el.innerHTML='<defs>'+clip+'</defs><path d="'+far+'" fill="var(--far)"/>'+peaks+snow+'<rect y="'+(botY-1)+'" width="'+w+'" height="'+(h-botY+2)+'" fill="var(--rock)"/>'+labels;
 }
 addEventListener('resize',ridge);
-cal();draw();tick();setInterval(tick,5000);setInterval(cal,60000);refresh();sync();setInterval(sync,300000);album();setInterval(album,900000);setInterval(next,SET.photoSeconds*1000);
+cal();draw();tick();setInterval(tick,5000);setInterval(cal,60000);refresh();sync();setInterval(sync,300000);album();setInterval(album,900000);setInterval(()=>{if(Date.now()-changed>=SET.photoMinutes*60000)next()},20000);
 }
 </script>
 </body>
